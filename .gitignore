@@ -1,0 +1,32 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# Local model & dataset artifacts (fetched from Hugging Face Hub)
+*.pkl
+*.joblib
+*.h5
+*.keras
+*.zip
+kagglehub_cache/
+.cache/
+
+# Streamlit & Environment secrets
+.streamlit/secrets.toml
+.env
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
