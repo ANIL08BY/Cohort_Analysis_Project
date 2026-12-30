@@ -13,8 +13,9 @@ st.set_page_config(
     layout="wide"
 )
 
-# Hugging Face Repo Bilgisi (Gerekirse kendi HF repo adınıza göre güncelleyin)
+# Hugging Face Repo ve Alt Klasör Bilgisi
 HF_REPO_ID = "Anl08By/Cohort_Analysis_Project"
+HF_SUBFOLDER = "saved_models_cohort"
 
 # Notebook'taki KMeans (k=3) eğitim sonuçlarına birebir uyumlu segment sözlüğü
 CLUSTER_PROFILES = {
@@ -38,14 +39,16 @@ CLUSTER_PROFILES = {
     }
 }
 
-# Eğitimdeki %5 - %95 (1.5 * IQR) baskılama üst sınırlarına uyumlu güvenli ölçekleme referansı
+SEGMENT_NAME_MAP = {k: v["name"] for k, v in CLUSTER_PROFILES.items()}
+
+
 @st.cache_resource(show_spinner="Modeller ve Kohort matrisleri Hugging Face Hub'dan yükleniyor...")
 def load_artifacts():
-    scaler_path = hf_hub_download(repo_id=HF_REPO_ID, filename="minmax_scaler.pkl")
-    kmeans_path = hf_hub_download(repo_id=HF_REPO_ID, filename="kmeans_model.pkl")
-    pca_path = hf_hub_download(repo_id=HF_REPO_ID, filename="pca.pkl")
-    retention_path = hf_hub_download(repo_id=HF_REPO_ID, filename="retention_matrix.pkl")
-    arpu_path = hf_hub_download(repo_id=HF_REPO_ID, filename="arpu_matrix.pkl")
+    scaler_path = hf_hub_download(repo_id=HF_REPO_ID, subfolder=HF_SUBFOLDER, filename="minmax_scaler.pkl")
+    kmeans_path = hf_hub_download(repo_id=HF_REPO_ID, subfolder=HF_SUBFOLDER, filename="kmeans_model.pkl")
+    pca_path = hf_hub_download(repo_id=HF_REPO_ID, subfolder=HF_SUBFOLDER, filename="pca.pkl")
+    retention_path = hf_hub_download(repo_id=HF_REPO_ID, subfolder=HF_SUBFOLDER, filename="retention_matrix.pkl")
+    arpu_path = hf_hub_download(repo_id=HF_REPO_ID, subfolder=HF_SUBFOLDER, filename="arpu_matrix.pkl")
 
     scaler = joblib.load(scaler_path)
     kmeans = joblib.load(kmeans_path)
@@ -66,8 +69,8 @@ try:
     scaler, kmeans, pca, retention_matrix, arpu_matrix = load_artifacts()
 except Exception as e:
     st.error(
-        f"Model dosyaları `{HF_REPO_ID}` adresinden yüklenirken hata oluştu. "
-        f"Lütfen `.pkl` dosyalarının Hugging Face reponuzun ana dizininde bulunduğundan emin olun.\n\n**Detay:** {e}"
+        f"Model dosyaları `{HF_REPO_ID}/{HF_SUBFOLDER}` adresinden yüklenirken hata oluştu. "
+        f"Lütfen Hugging Face reponuzun Public (Herkese Açık) olduğundan emin olun.\n\n**Detay:** {e}"
     )
     st.stop()
 
@@ -191,7 +194,7 @@ with tab2:
     if st.button("Segmenti Tahmin Et", type="primary"):
         input_df = pd.DataFrame([[recency_val, frequency_val, monetary_val]], columns=["Recency", "Frequency", "Monetary"])
 
-        # Eğitimdeki MinMaxScaler sınırlarının dışına taşan aşırı uçları güvenli aralığa klipslenir
+        # Eğitimdeki MinMaxScaler sınırlarının dışına taşan aşırı uçlar güvenli aralığa çekilir
         input_clipped = np.clip(input_df.values, scaler.data_min_, scaler.data_max_)
         input_scaled = scaler.transform(pd.DataFrame(input_clipped, columns=["Recency", "Frequency", "Monetary"]))
 
@@ -249,8 +252,8 @@ with tab3:
             features_scaled = scaler.transform(pd.DataFrame(features_clipped, columns=required_cols))
 
             preds = kmeans.predict(features_scaled)
-            batch_df["Cluster"] = preds
-            batch_df["Segment_Adi"] = batch_df["Cluster"].map(lambda c: CLUSTER_PROFILES[int(c)]["name"])
+            batch_df["Cluster"] = preds.astype(int)
+            batch_df["Segment_Adi"] = batch_df["Cluster"].map(SEGMENT_NAME_MAP)
 
             st.success(f"Toplam **{len(batch_df)}** müşteri başarıyla segmentlere ayrıldı!")
             st.dataframe(batch_df, use_container_width=True)
